@@ -1,0 +1,291 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened helper primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidTags(tags) {
+      return tags is list
+        && tags.size() <= 10
+        && (tags.size() == 0 || (tags[0] is string && tags[0].size() >= 1 && tags[0].size() <= 32));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'plan', 'storageLimitGB', 'seeded', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'plan', 'storageLimitGB', 'seeded', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.plan is string && data.plan in ['Free', 'Pro']
+        && data.storageLimitGB is number && data.storageLimitGB >= 1 && data.storageLimitGB <= 100
+        && data.seeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBoard(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'description', 'icon', 'layout', 'status', 'isPublic', 'shared', 'pinned', 'starred', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'description', 'icon', 'layout', 'status',
+          'isPublic', 'shared', 'pinned', 'starred', 'sortOrder',
+          'coverImage', 'coverHeadline', 'coverSubtitle', 'thumbnailImage',
+          'videoDuration', 'featuredTitle', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.description is string && data.description.size() <= 400
+        && data.icon is string && data.icon in ['gamepad', 'plane', 'graduation', 'briefcase', 'lightbulb', 'play', 'heart', 'bookmark', 'folder', 'camera', 'music', 'code']
+        && data.layout is string && data.layout in ['featured', 'collage-grid', 'video', 'cover', 'collage-asym', 'media-mix', 'lifestyle']
+        && data.status is string && data.status in ['active', 'archived', 'trashed']
+        && data.isPublic is bool
+        && data.shared is bool
+        && data.pinned is bool
+        && data.starred is bool
+        && data.sortOrder is number && data.sortOrder >= -100000 && data.sortOrder <= 100000
+        && isOptionalString(data, 'coverImage', 1000)
+        && isOptionalString(data, 'coverHeadline', 120)
+        && isOptionalString(data, 'coverSubtitle', 200)
+        && isOptionalString(data, 'thumbnailImage', 1000)
+        && isOptionalString(data, 'videoDuration', 20)
+        && isOptionalString(data, 'featuredTitle', 160)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBoardItem(data, boardId) {
+      return data.keys().hasAll(['ownerId', 'boardId', 'type', 'title', 'tags', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'boardId', 'type', 'title', 'subtitle', 'url', 'domain',
+          'content', 'imageUrl', 'scenicPreset', 'duration', 'fileName',
+          'fileSizeMB', 'tags', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.boardId is string && data.boardId == boardId && isValidId(data.boardId)
+        && data.type is string && data.type in ['image', 'video', 'file', 'link', 'note']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && isOptionalString(data, 'subtitle', 400)
+        && isOptionalString(data, 'url', 1000)
+        && isOptionalString(data, 'domain', 160)
+        && isOptionalString(data, 'content', 5000)
+        && isOptionalString(data, 'imageUrl', 1000)
+        && isOptionalString(data, 'scenicPreset', 40)
+        && isOptionalString(data, 'duration', 20)
+        && isOptionalString(data, 'fileName', 200)
+        && isOptionalNumber(data, 'fileSizeMB', 0, 2048)
+        && isValidTags(data.tags)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBoardTask(data, boardId) {
+      return data.keys().hasAll(['ownerId', 'boardId', 'text', 'completed', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'boardId', 'text', 'completed', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.boardId is string && data.boardId == boardId && isValidId(data.boardId)
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 240
+        && data.completed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function parentBoardExists(boardId) {
+      return exists(/databases/$(database)/documents/boards/$(boardId));
+    }
+
+    function getParentBoard(boardId) {
+      return get(/databases/$(database)/documents/boards/$(boardId)).data;
+    }
+
+    // Collection: /users/{userId} (PII Isolated - strictly owner-only)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'storageLimitGB', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['seeded', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    // Collection: /boards/{boardId}
+    match /boards/{boardId} {
+      allow get: if isValidId(boardId)
+        && (existing().isPublic == true || (isSignedIn() && existing().ownerId == request.auth.uid));
+
+      // Pillar 8: Strict rule-side owner filter for list queries
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(boardId)
+        && isValidBoard(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(boardId)
+        && isValidBoard(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Edit metadata (rename, description, cover, icon, layout)
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'icon', 'layout', 'coverImage', 'coverHeadline', 'coverSubtitle', 'updatedAt'])
+          // Action 2: Toggle pin / star / share / public status
+          || incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['starred', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['isPublic', 'shared', 'updatedAt'])
+          // Action 3: Archive / Trash / Restore status transition
+          || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          // Action 4: Drag-and-drop reorder
+          || incoming().diff(existing()).affectedKeys().hasOnly(['sortOrder', 'updatedAt'])
+          // Action 5: Touch updatedAt on subcollection mutation
+          || incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(boardId)
+        && existing().ownerId == request.auth.uid;
+
+      // Subcollection: /boards/{boardId}/items/{itemId}
+      match /items/{itemId} {
+        allow get: if isValidId(boardId)
+          && isValidId(itemId)
+          && parentBoardExists(boardId)
+          && (getParentBoard(boardId).isPublic == true
+              || (isSignedIn() && getParentBoard(boardId).ownerId == request.auth.uid));
+
+        allow list: if isValidId(boardId)
+          && parentBoardExists(boardId)
+          && (getParentBoard(boardId).isPublic == true
+              || (isSignedIn() && getParentBoard(boardId).ownerId == request.auth.uid));
+
+        allow create: if isVerifiedUser()
+          && isValidId(boardId)
+          && isValidId(itemId)
+          && isValidBoardItem(incoming(), boardId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentBoardExists(boardId)
+          && getParentBoard(boardId).ownerId == request.auth.uid;
+
+        allow update: if isVerifiedUser()
+          && isValidId(boardId)
+          && isValidId(itemId)
+          && isValidBoardItem(incoming(), boardId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().boardId == existing().boardId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentBoardExists(boardId)
+          && getParentBoard(boardId).ownerId == request.auth.uid
+          && (
+            // Action 1: Edit item details & tags
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'url', 'domain', 'content', 'imageUrl', 'tags', 'updatedAt'])
+            // Action 2: Update tags only
+            || incoming().diff(existing()).affectedKeys().hasOnly(['tags', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(boardId)
+          && isValidId(itemId)
+          && existing().ownerId == request.auth.uid
+          && parentBoardExists(boardId)
+          && getParentBoard(boardId).ownerId == request.auth.uid;
+      }
+
+      // Subcollection: /boards/{boardId}/tasks/{taskId}
+      match /tasks/{taskId} {
+        allow get: if isValidId(boardId)
+          && isValidId(taskId)
+          && parentBoardExists(boardId)
+          && (getParentBoard(boardId).isPublic == true
+              || (isSignedIn() && getParentBoard(boardId).ownerId == request.auth.uid));
+
+        allow list: if isValidId(boardId)
+          && parentBoardExists(boardId)
+          && (getParentBoard(boardId).isPublic == true
+              || (isSignedIn() && getParentBoard(boardId).ownerId == request.auth.uid));
+
+        allow create: if isVerifiedUser()
+          && isValidId(boardId)
+          && isValidId(taskId)
+          && isValidBoardTask(incoming(), boardId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentBoardExists(boardId)
+          && getParentBoard(boardId).ownerId == request.auth.uid;
+
+        allow update: if isVerifiedUser()
+          && isValidId(boardId)
+          && isValidId(taskId)
+          && isValidBoardTask(incoming(), boardId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().boardId == existing().boardId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentBoardExists(boardId)
+          && getParentBoard(boardId).ownerId == request.auth.uid
+          && (
+            // Action 1: Toggle completion
+            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt'])
+            // Action 2: Rename task text
+            || incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(boardId)
+          && isValidId(taskId)
+          && existing().ownerId == request.auth.uid
+          && parentBoardExists(boardId)
+          && getParentBoard(boardId).ownerId == request.auth.uid;
+      }
+    }
+  }
+}

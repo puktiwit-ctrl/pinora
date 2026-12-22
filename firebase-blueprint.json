@@ -1,0 +1,300 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private workspace settings and plan metadata for an authenticated Pinora user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name shown in the Pinora profile menu."
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["Free", "Pro"],
+          "description": "Active storage plan tier."
+        },
+        "storageLimitGB": {
+          "type": "number",
+          "description": "Storage quota in gigabytes (1 for Free, 50 for Pro)."
+        },
+        "seeded": {
+          "type": "boolean",
+          "description": "Sentinel flag ensuring initial sample boards are synced at most once."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "plan", "storageLimitGB", "seeded", "createdAt", "updatedAt"]
+    },
+    "Board": {
+      "title": "Board",
+      "description": "A visual bookmark collection board owned by a Pinora user, optionally shared via public read-only link.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Board display title."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Optional board description."
+        },
+        "icon": {
+          "type": "string",
+          "enum": ["gamepad", "plane", "graduation", "briefcase", "lightbulb", "play", "heart", "bookmark", "folder", "camera", "music", "code"],
+          "description": "Category icon key."
+        },
+        "layout": {
+          "type": "string",
+          "enum": ["featured", "collage-grid", "video", "cover", "collage-asym", "media-mix", "lifestyle"],
+          "description": "Visual card layout variant."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "archived", "trashed"],
+          "description": "Board lifecycle state."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "When true, anyone with the board link can view this board and its items read-only."
+        },
+        "shared": {
+          "type": "boolean",
+          "description": "Whether the board appears in the Shared with me section."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the board is pinned to the top."
+        },
+        "starred": {
+          "type": "boolean",
+          "description": "Whether the board is starred."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Manual drag-and-drop sort position."
+        },
+        "coverImage": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Cover artwork URL or local asset path."
+        },
+        "coverHeadline": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional featured cover headline."
+        },
+        "coverSubtitle": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional featured cover subtitle."
+        },
+        "thumbnailImage": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional small board thumbnail URL."
+        },
+        "videoDuration": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Optional featured video duration text."
+        },
+        "featuredTitle": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional featured item headline."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["ownerId", "title", "description", "icon", "layout", "status", "isPublic", "shared", "pinned", "starred", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "BoardItem": {
+      "title": "BoardItem",
+      "description": "A saved bookmark item (link, image, video, file, or note) inside a board.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID matching the parent board."
+        },
+        "boardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent board document ID."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["image", "video", "file", "link", "note"],
+          "description": "Saved item category."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Item title."
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Optional short description."
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional target URL."
+        },
+        "domain": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Extracted hostname for links and videos."
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 5000,
+          "description": "Optional long-form note text."
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Preview or image URL."
+        },
+        "scenicPreset": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional built-in scenic artwork preset key."
+        },
+        "duration": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Optional video duration string."
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional file name."
+        },
+        "fileSizeMB": {
+          "type": "number",
+          "description": "Item size in megabytes."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 10 normalized tag labels."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["ownerId", "boardId", "type", "title", "tags", "createdAt", "updatedAt"]
+    },
+    "BoardTask": {
+      "title": "BoardTask",
+      "description": "A checklist task belonging to a board.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID matching the parent board."
+        },
+        "boardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent board document ID."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "description": "Checklist task label."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Completion state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["ownerId", "boardId", "text", "completed", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private workspace settings and seed sentinel document per authenticated user."
+    },
+    "/boards/{boardId}": {
+      "schema": { "$ref": "#/entities/Board" },
+      "description": "Visual bookmark boards owned by users, with optional read-only public link sharing."
+    },
+    "/boards/{boardId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/BoardItem" },
+      "description": "Saved links, images, videos, files, and notes scoped to a parent board."
+    },
+    "/boards/{boardId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/BoardTask" },
+      "description": "Interactive checklist tasks scoped to a parent board."
+    }
+  }
+}

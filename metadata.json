@@ -1,0 +1,6 @@
+{
+  "name": "Pinora",
+  "description": "Save it. Keep it. Find it. Personal Visual Bookmark & Second Brain workspace for links, images, videos, files, notes, and checklists.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
